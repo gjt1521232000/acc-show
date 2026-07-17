@@ -76,15 +76,18 @@ body{min-height:100vh;display:flex;justify-content:center;align-items:flex-start
   <img id="zoomImg" src="" alt="放大图片" />
 </div>
 
+<!-- 腾讯云 COS SDK -->
 <script src="https://unpkg.com/cos-js-sdk-v5/dist/cos-js-sdk-v5.min.js"></script>
 <script>
 (function() {
+  // ========== 子用户密钥（已换） ==========
   const CONFIG = {
     SecretId: 'AKIDP2hXOApJbfnmgU7nKgQ0SkofJ6mKnCbp',
     SecretKey: '1rUt4zoQoy1UnunW4OUioiOp34scFVdb',
     Bucket: 'zhanghao-1302609329',
     Region: 'ap-guangzhou'
   };
+  // =======================================
 
   const cos = new COS({ SecretId: CONFIG.SecretId, SecretKey: CONFIG.SecretKey });
   const STORAGE_KEY = 'acc_local_backup';
@@ -122,18 +125,34 @@ body{min-height:100vh;display:flex;justify-content:center;align-items:flex-start
     });
   }
 
+  // ---------- 预签名URL上传（绕过CORS） ----------
   function uploadImgToCos(file) {
     const key = 'images/' + Date.now() + '_' + Math.random().toString(36).slice(2) + '.webp';
     return new Promise((resolve, reject) => {
-      cos.putObject({
+      // 先生成预签名URL
+      cos.getObjectUrl({
         Bucket: CONFIG.Bucket,
         Region: CONFIG.Region,
         Key: key,
-        Body: file,
-        ContentType: 'image/webp'
-      }, (err, data) => {
-        if (err) reject(err);
-        else resolve('https://' + data.Location);
+        Method: 'PUT',
+        Expires: 3600
+      }, function(err, data) {
+        if (err) {
+          reject(err);
+          return;
+        }
+        // 用fetch直传
+        fetch(data.Url, {
+          method: 'PUT',
+          body: file,
+          headers: { 'Content-Type': 'image/webp' }
+        }).then(res => {
+          if (res.ok) {
+            resolve('https://' + CONFIG.Bucket + '.cos.' + CONFIG.Region + '.myqcloud.com/' + key);
+          } else {
+            reject(new Error('上传失败，状态码：' + res.status));
+          }
+        }).catch(reject);
       });
     });
   }
@@ -330,7 +349,7 @@ body{min-height:100vh;display:flex;justify-content:center;align-items:flex-start
         saveData();
       } catch(err) {
         uploadStatus.textContent = '❌ 上传失败';
-        alert('上传失败，请检查网络后重试');
+        alert('上传失败：' + (err.message || '未知错误'));
         console.error('上传错误:', err);
       }
     });
