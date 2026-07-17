@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>账号物品展示</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;display:flex;justify-content:center;align-items:flex-start;background:#f0f3fa;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px 12px}
+.container{width:100%;max-width:420px}
+.card{background:#fff;border-radius:20px;padding:16px 14px 18px;box-shadow:0 16px 40px -12px rgba(0,20,60,.18);border:1px solid rgba(220,226,240,.5)}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.card-header h2{font-size:16px;font-weight:580;color:#0b1a33}
+.sync-status{font-size:11px;color:#aab4cc}
+.entry-list{display:flex;flex-direction:column;gap:10px}
+.entry-item{background:#f8faff;border-radius:14px;padding:10px 12px 12px;border:1px solid #e8ecf5}
+.fields-row{display:flex;gap:5px;margin-bottom:8px;align-items:stretch;height:32px}
+.field-unit{display:flex;align-items:center;gap:3px;height:100%}
+.field-unit.account-unit{flex:1;min-width:0}
+.field-unit.server-unit{flex:0 0 55px;width:55px}
+.field-unit label{writing-mode:vertical-rl;text-orientation:mixed;font-size:11px;font-weight:570;color:#1d2b4a;letter-spacing:.02em;padding:0 2px;display:flex;align-items:center;justify-content:center;min-width:14px}
+.field-unit input[type="text"]{flex:1;min-width:0;height:32px;padding:0 4px;font-size:13px;font-weight:550;color:#0b1a33;background:#fff;border:1.5px solid #dce0ea;border-radius:5px;outline:none;text-align:center;line-height:32px}
+.field-unit.account-unit input[type="text"]{margin-right:3px}
+.field-unit input[type="text"]:focus{border-color:#3662ff;box-shadow:0 0 0 2px rgba(54,98,255,.1)}
+.copy-btn{flex:0 0 24px;height:100%;background:#eef2f9;border:1px solid #dce0ea;border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;color:#5a6f94;transition:.2s}
+.copy-btn:hover{background:#3662ff;color:#fff;border-color:#3662ff}
+.edit-btn{flex:0 0 38px;height:100%;background:#eef2f9;border:1px solid #dce0ea;border-radius:5px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;color:#5a6f94;white-space:nowrap;transition:.2s}
+.edit-btn:hover{background:#34c759;color:#fff;border-color:#34c759}
+.edit-btn.editing{background:#ff9500;border-color:#ff9500;color:#fff}
+.remove-entry{flex:0 0 26px;height:100%;background:transparent;border:none;color:#b5bfd6;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.remove-entry:hover{color:#ff3b30}
+
+.upload-preview-area{position:relative;width:100%;min-height:115px;border-radius:10px;background:#f5f8fe;border:1.5px dashed #ccc;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;padding:10px;transition:.25s}
+.upload-preview-area:hover{border-color:#3662ff;background:rgba(54,98,255,.06)}
+.upload-preview-area input[type="file"]{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
+.upload-preview-area.input-disabled input[type="file"]{pointer-events:none}
+.upload-guide{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:1}
+.upload-guide svg{width:28px;height:28px;fill:none;stroke:#bac4db;stroke-width:1.4;opacity:.8}
+.upload-guide .guide-text{font-size:13px;font-weight:500;color:#5a6f94}
+.upload-guide .guide-hint{font-size:10px;color:#aeb8cf}
+.image-container{position:relative;display:none;width:100%;cursor:pointer;z-index:1}
+.image-container.active{display:block}
+.image-container img{display:block;width:100%;height:auto;max-height:175px;object-fit:contain;border-radius:6px}
+.delete-btn{position:absolute;top:5px;left:5px;width:27px;height:27px;background:#ff3b30;border:none;border-radius:50%;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(255,59,48,.45);z-index:5}
+.delete-btn:hover{transform:scale(1.08);background:#e02820}
+.upload-status{position:absolute;bottom:6px;right:8px;font-size:11px;color:#888;z-index:3;pointer-events:none}
+.upload-preview-area.has-image{border-style:solid;border-color:#dce0ea;background:#fff;padding:3px}
+.upload-preview-area.has-image .upload-guide{display:none}
+
+.zoom-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.88);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:999;padding:22px;cursor:pointer}
+.zoom-overlay.active{display:flex}
+.zoom-overlay img{max-width:92%;max-height:88%;object-fit:contain;border-radius:12px;box-shadow:0 20px 65px rgba(0,0,0,.62);cursor:default;background:#111}
+.zoom-overlay .close-icon{position:absolute;top:22px;right:30px;color:rgba(255,255,255,.82);font-size:44px;font-weight:200;cursor:pointer;background:rgba(0,0,0,.43);width:50px;height:51px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.zoom-overlay .close-icon:hover{color:#fff;background:rgba(0,0,0,.72)}
+
+.add-new-btn{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;padding:10px 0;border-radius:14px;background:#f5f8fe;border:1.5px dashed #c9d1e3;color:#5a6f94;font-size:14px;font-weight:520;cursor:pointer;transition:.25s;user-select:none}
+.add-new-btn:hover{border-color:#3662ff;background:rgba(54,98,255,.055);color:#3662ff}
+.add-new-btn .plus-icon{font-size:20px;font-weight:400}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <h2>📦 账号物品展示</h2>
+      <span class="sync-status" id="syncStatus">☁️ 同步中...</span>
+    </div>
+    <div class="entry-list" id="entryList"></div>
+    <div class="add-new-btn" id="addNewBtn"><span class="plus-icon">+</span><span>新增条目</span></div>
+  </div>
+</div>
+
+<div class="zoom-overlay" id="zoomOverlay">
+  <span class="close-icon" id="zoomClose">✕</span>
+  <img id="zoomImg" src="" alt="放大图片" />
+</div>
+
+<script src="https://unpkg.com/cos-js-sdk-v5/dist/cos-js-sdk-v5.min.js"></script>
+<script>
+(function() {
+  const CONFIG = {
+    SecretId: 'AKIDP2hXOApJbfnmgU7nKgQ0SkofJ6mKnCbp',
+    SecretKey: '1rUt4zoQoy1UnunW4OUioiOp34scFVdb',
+    Bucket: 'zhanghao-1302609329',
+    Region: 'ap-guangzhou'
+  };
+
+  const cos = new COS({ SecretId: CONFIG.SecretId, SecretKey: CONFIG.SecretKey });
+  const STORAGE_KEY = 'acc_local_backup';
+  const ENTRIES_COS_KEY = 'data/entries.json';
+
+  const entryList = document.getElementById('entryList');
+  const addNewBtn = document.getElementById('addNewBtn');
+  const syncStatus = document.getElementById('syncStatus');
+
+  const zoomOverlay = document.getElementById('zoomOverlay');
+  const zoomImg = document.getElementById('zoomImg');
+  const zoomClose = document.getElementById('zoomClose');
+  function openZoom(src) { zoomImg.src = src; zoomOverlay.classList.add('active'); document.body.style.overflow='hidden'; }
+  function closeZoom() { zoomOverlay.classList.remove('active'); document.body.style.overflow=''; setTimeout(()=>zoomImg.src='',180); }
+  zoomOverlay.addEventListener('click', e => { if(e.target===zoomOverlay||e.target.closest('.close-icon')) closeZoom(); });
+  zoomClose.addEventListener('click', e => { e.stopPropagation(); closeZoom(); });
+  document.addEventListener('keydown', e => { if(e.key==='Escape'&&zoomOverlay.classList.contains('active')) closeZoom(); });
+
+  function compressImage(file, maxW=1280, quality=0.8) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const s = Math.min(1, maxW / img.width);
+        canvas.width = img.width * s;
+        canvas.height = img.height * s;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => {
+          const out = new File([blob], file.name.replace(/\.[^.]+$/,'.webp'), { type:'image/webp' });
+          resolve(out);
+        }, 'image/webp', quality);
+      };
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  function uploadImgToCos(file) {
+    const key = 'images/' + Date.now() + '_' + Math.random().toString(36).slice(2) + '.webp';
+    return new Promise((resolve, reject) => {
+      cos.putObject({
+        Bucket: CONFIG.Bucket,
+        Region: CONFIG.Region,
+        Key: key,
+        Body: file,
+        ContentType: 'image/webp'
+      }, (err, data) => {
+        if (err) reject(err);
+        else resolve('https://' + data.Location);
+      });
+    });
+  }
+
+  async function loadEntriesFromCloud() {
+    try {
+      const data = await new Promise((resolve, reject) => {
+        cos.getObject({
+          Bucket: CONFIG.Bucket,
+          Region: CONFIG.Region,
+          Key: ENTRIES_COS_KEY,
+          DataType: 'text'
+        }, (err, data) => err ? reject(err) : resolve(data));
+      });
+      return JSON.parse(data.Body);
+    } catch(e) {
+      if (e.code === 'NoSuchKey') return null;
+      throw e;
+    }
+  }
+
+  async function saveEntriesToCloud(items) {
+    await new Promise((resolve, reject) => {
+      cos.putObject({
+        Bucket: CONFIG.Bucket,
+        Region: CONFIG.Region,
+        Key: ENTRIES_COS_KEY,
+        Body: JSON.stringify(items, null, 2),
+        ContentType: 'application/json'
+      }, (err) => err ? reject(err) : resolve());
+    });
+  }
+
+  async function saveData() {
+    const items = [];
+    entryList.querySelectorAll('.entry-item').forEach(item => {
+      items.push({
+        account: item.querySelector('.account-input').value,
+        server: item.querySelector('.server-input').value,
+        imageUrl: item.dataset.imageUrl || ''
+      });
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    try {
+      await saveEntriesToCloud(items);
+      syncStatus.textContent = '☁️ 已同步';
+    } catch(e) {
+      syncStatus.textContent = '⚠️ 同步失败';
+      console.warn('云端保存失败:', e);
+    }
+  }
+
+  async function loadData() {
+    syncStatus.textContent = '☁️ 同步中...';
+    try {
+      const cloudItems = await loadEntriesFromCloud();
+      if (cloudItems && cloudItems.length > 0) {
+        syncStatus.textContent = '☁️ 已同步';
+        return cloudItems;
+      }
+    } catch(e) {
+      console.warn('云端加载失败，使用本地备份:', e);
+    }
+    syncStatus.textContent = '💾 本地数据';
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  function createEntry(data) {
+    data = data || {};
+    const tpl = document.createElement('div');
+    tpl.className = 'entry-item';
+    tpl.innerHTML = `
+      <div class="fields-row">
+        <div class="field-unit account-unit"><label>账号</label><input type="text" class="account-input" placeholder="账号" autocomplete="off"/></div>
+        <button class="copy-btn" title="复制账号">📋</button>
+        <div class="field-unit server-unit"><label>区服</label><input type="text" class="server-input" placeholder="区服" autocomplete="off"/></div>
+        <button class="edit-btn" title="更改内容">更改</button>
+        <button class="remove-entry" title="删除此条目">×</button>
+      </div>
+      <div class="upload-preview-area">
+        <input type="file" accept="image/*" class="file-input"/>
+        <div class="upload-guide">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="guide-text">点击选择图片</span>
+          <span class="guide-hint">自动压缩上传云端</span>
+        </div>
+        <div class="image-container"><img class="preview-img" src="" alt="预览"/><button class="delete-btn" title="删除图片">✕</button></div>
+        <div class="upload-status"></div>
+      </div>`;
+
+    const area = tpl.querySelector('.upload-preview-area');
+    const fileInput = area.querySelector('.file-input');
+    const guide = area.querySelector('.upload-guide');
+    const imgContainer = area.querySelector('.image-container');
+    const previewImg = imgContainer.querySelector('.preview-img');
+    const deleteBtn = imgContainer.querySelector('.delete-btn');
+    const uploadStatus = area.querySelector('.upload-status');
+
+    const accountInput = tpl.querySelector('.account-input');
+    const serverInput = tpl.querySelector('.server-input');
+    const copyBtn = tpl.querySelector('.copy-btn');
+    const editBtn = tpl.querySelector('.edit-btn');
+    const removeBtn = tpl.querySelector('.remove-entry');
+
+    if (data.account) accountInput.value = data.account;
+    if (data.server) serverInput.value = data.server;
+    if (data.imageUrl) {
+      previewImg.src = data.imageUrl;
+      tpl.dataset.imageUrl = data.imageUrl;
+      imgContainer.classList.add('active');
+      area.classList.add('has-image');
+      fileInput.disabled = true;
+      area.classList.add('input-disabled');
+      uploadStatus.textContent = '☁️ 已存云端';
+    }
+
+    accountInput.addEventListener('input', function() {
+      const st = this.selectionStart;
+      this.value = this.value.replace(/[^a-zA-Z0-9]/g,'').slice(0,15);
+      this.setSelectionRange(Math.min(st,this.value.length), Math.min(st,this.value.length));
+      saveData();
+    });
+    serverInput.addEventListener('input', () => saveData());
+
+    [accountInput, serverInput].forEach(inp => inp.addEventListener('blur', () => {
+      if (inp.value.trim()) { inp.setAttribute('readonly', true); saveData(); }
+    }));
+
+    copyBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (accountInput.value) {
+        navigator.clipboard.writeText(accountInput.value).then(() => {
+          copyBtn.textContent = '✓';
+          setTimeout(() => copyBtn.textContent = '📋', 1400);
+        });
+      } else {
+        accountInput.focus();
+      }
+    });
+
+    editBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const editing = editBtn.classList.toggle('editing');
+      if (editing) {
+        accountInput.removeAttribute('readonly');
+        serverInput.removeAttribute('readonly');
+        editBtn.textContent = '锁定';
+        accountInput.focus();
+      } else {
+        accountInput.setAttribute('readonly', true);
+        serverInput.setAttribute('readonly', true);
+        editBtn.textContent = '更改';
+        saveData();
+      }
+    });
+
+    removeBtn.addEventListener('click', () => {
+      if (confirm('确定删除这条记录？')) {
+        tpl.remove();
+        saveData();
+        if (entryList.children.length === 0) addNewEntry();
+      }
+    });
+
+    fileInput.addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { alert('请选择图片'); fileInput.value = ''; return; }
+      if (file.size > 20 * 1024 * 1024) { alert('图片不能超过20MB'); fileInput.value = ''; return; }
+
+      uploadStatus.textContent = '⏳ 压缩中...';
+      let webp;
+      try {
+        webp = await compressImage(file);
+      } catch {
+        uploadStatus.textContent = '❌ 压缩失败';
+        return;
+      }
+
+      uploadStatus.textContent = '⏫ 上传中...';
+      try {
+        const url = await uploadImgToCos(webp);
+        tpl.dataset.imageUrl = url;
+        previewImg.src = url;
+        imgContainer.classList.add('active');
+        area.classList.add('has-image');
+        fileInput.disabled = true;
+        area.classList.add('input-disabled');
+        uploadStatus.textContent = '☁️ 已存云端';
+        saveData();
+      } catch(err) {
+        uploadStatus.textContent = '❌ 上传失败';
+        alert('上传失败，请检查网络后重试');
+        console.error('上传错误:', err);
+      }
+    });
+
+    imgContainer.addEventListener('click', e => {
+      if (!e.target.closest('.delete-btn') && tpl.dataset.imageUrl) {
+        openZoom(tpl.dataset.imageUrl);
+      }
+    });
+
+    deleteBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!tpl.dataset.imageUrl) return;
+      if (confirm('删除图片？（云端文件仍存在，仅移除链接）')) {
+        tpl.dataset.imageUrl = '';
+        previewImg.src = '';
+        imgContainer.classList.remove('active');
+        area.classList.remove('has-image');
+        fileInput.disabled = false;
+        area.classList.remove('input-disabled');
+        guide.style.display = 'flex';
+        uploadStatus.textContent = '';
+        saveData();
+      }
+    });
+
+    return tpl;
+  }
+
+  function addNewEntry(data) {
+    entryList.appendChild(createEntry(data || {}));
+  }
+
+  addNewBtn.addEventListener('click', () => addNewEntry());
+
+  (async function init() {
+    const items = await loadData();
+    if (items.length > 0) {
+      items.forEach(item => addNewEntry(item));
+    } else {
+      addNewEntry();
+    }
+  })();
+
+})();
+</script>
+</body>
+</html>
